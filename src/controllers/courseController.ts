@@ -35,10 +35,22 @@ export const getCoursesByMentor = async (req: Request, res: Response) => {
 // ✅ Enroll a student in a course
 export const enrollStudent = async (req: Request, res: Response) => {
   try {
-    const { courseId, studentId } = req.body;
-    const enrollment = await CourseService.enrollStudent(courseId, studentId);
-    return res.status(201).json({ message: "Student enrolled successfully", enrollment });
+    const { courseId, studentId, amount } = req.body;
+
+    if (!amount) {
+      return res.status(400).json({ message: "amount is required" });
+    }
+
+    const enrollment = await CourseService.enrollStudent(courseId, studentId, amount);
+
+    return res.status(201).json({ 
+      message: "Student enrolled successfully", 
+      enrollment 
+    });
   } catch (error: any) {
-    return res.status(500).json({ message: "Failed to enroll student", error: error.message });
+    return res.status(500).json({ 
+      message: "Failed to enroll student", 
+      error: error.message 
+    });
   }
 };

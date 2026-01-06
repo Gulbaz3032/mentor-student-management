@@ -1,4 +1,3 @@
-// src/controllers/student.controller.ts
 import { Response } from "express";
 import { AuthRequest } from "../middlewares/authMiddleware";
 import enrollmentModel from "../models/enrollmentModel";
@@ -7,10 +6,10 @@ import sessionModel from "../models/sessionModel";
 // ✅ Enroll in a course
 export const enrollCourse = async (req: AuthRequest, res: Response) => {
   try {
-    const { courseId } = req.body;
+    const { courseId, amount } = req.body;
 
-    if (!courseId) {
-      return res.status(400).json({ message: "courseId is required" });
+    if (!courseId || !amount) {
+      return res.status(400).json({ message: "courseId and amount are required" });
     }
 
     // Check if already enrolled
@@ -27,10 +26,12 @@ export const enrollCourse = async (req: AuthRequest, res: Response) => {
       student: req.user?._id,
       course: courseId,
       enrollmentAt: new Date(),
+      amount,
+      paymentStatus: "unpaid", // waiting for payment
     });
 
     return res.status(201).json({
-      message: "Enrolled successfully",
+      message: "Enrollment created, waiting for payment",
       enrollment,
     });
   } catch (error: any) {
@@ -49,7 +50,7 @@ export const myCourses = async (req: AuthRequest, res: Response) => {
       .find({ student: req.user?._id })
       .populate({
         path: "course",
-        populate: { path: "mentor", select: "name email" }, // show mentor details
+        populate: { path: "mentor", select: "name email" },
       });
 
     if (!courses || courses.length === 0) {
@@ -75,7 +76,9 @@ export const bookSession = async (req: AuthRequest, res: Response) => {
     const { courseId, mentorId, scheduledAt } = req.body;
 
     if (!courseId || !mentorId || !scheduledAt) {
-      return res.status(400).json({ message: "courseId, mentorId, and scheduledAt are required" });
+      return res.status(400).json({
+        message: "courseId, mentorId, and scheduledAt are required",
+      });
     }
 
     // Check if student is enrolled in the course
@@ -85,7 +88,16 @@ export const bookSession = async (req: AuthRequest, res: Response) => {
     });
 
     if (!enrolled) {
-      return res.status(403).json({ message: "You must be enrolled in this course to book a session" });
+      return res.status(403).json({
+        message: "You must be enrolled in this course to book a session",
+      });
+    }
+
+    // Prevent booking if payment is not complete
+    if (enrolled.paymentStatus !== "paid") {
+      return res.status(403).json({
+        message: "Complete payment before booking a session",
+      });
     }
 
     // Check date validity
